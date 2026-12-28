@@ -67,8 +67,19 @@ def change_state(conn, draft_id, who, action, before, after, rules_version, comm
     return bool(changed)
 
 
+def _quote(row):
+    return {"state": row["state"], "result": json.loads(row["result"]), "draft": json.loads(row["draft"])}
+
+
 def all_quotes(conn):
     """{draft_id: {"state", "result", "draft"}}"""
-    return {row["draft_id"]: {"state": row["state"], "result": json.loads(row["result"]),
-                              "draft": json.loads(row["draft"])}
-            for row in conn.execute("SELECT * FROM quotes")}
+    return {row["draft_id"]: _quote(row) for row in conn.execute("SELECT * FROM quotes ORDER BY draft_id")}
+
+
+def get_quote(conn, draft_id):
+    row = conn.execute("SELECT * FROM quotes WHERE draft_id = ?", (draft_id,)).fetchone()
+    return _quote(row) if row else None
+
+
+def audit_rows(conn, draft_id):
+    return [dict(row) for row in conn.execute("SELECT * FROM audit WHERE draft_id = ? ORDER BY id", (draft_id,))]
