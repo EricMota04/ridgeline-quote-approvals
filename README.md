@@ -104,7 +104,7 @@ Known limits, found in review and not fixed:
 This is the proposed design. Only the service itself is built today.
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph cloud["Our cloud"]
         extract["RFQ extraction service"] --> queue["Draft queue"]
         queue --> service["Quote approval service<br/>(containers)"]
