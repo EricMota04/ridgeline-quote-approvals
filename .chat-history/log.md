@@ -23,3 +23,18 @@
 - user_prompt: "Keep the order specialist first, then approver. Build config/approval_rules.json, quotes/rules.py and quotes/reporting.py, with tests in tests/test_rules.py. Cover: each tier; the boundaries (exactly 15%, just over 15%, exactly 25%, just over 25%, $24,999.99 and $25,000); VP winning over the $25,000 rule; the backup approver, a backup chain where the first backup is also out, and nobody available; valid and expired contract prices; and duplicates (same lines in another order, different quantity, older than 24 hours). One test must change a threshold in the config and show the route change. Run python -m pytest -q and commit"
 - assistant_response_summary: "Built the rules config and pure functions parse_rules, price_quote, pick_tier, find_approver, route, data_flags and find_duplicate, plus load_reporting for the CSVs. Tests cover every requested case and the 10 sample drafts against the real export; 39 passed. Decisions: a part missing from products.csv or a non-positive quantity fails the draft; exactly 24 h still counts as a duplicate; a duplicate of a duplicate points to the first original; unknown config keys are rejected."
 - files_affected: "config/approval_rules.json, quotes/rules.py, quotes/reporting.py, tests/test_rules.py"
+---
+- timestamp: "2026-12-28T21:52:12Z"
+- user_prompt: "Leave it\nNo unit check; I note it as a known gap and change nothing"
+- assistant_response_summary: "User decided against a unit check. KNOWN GAP: price_quote does not compare a draft line's unit with the unit in products.csv, so EA vs BX would be priced at the product's unit; no sample draft does this. No code changed. Proposed quotes/stock.py with tests as the next step."
+- files_affected: "none"
+---
+- timestamp: "2026-12-28T21:52:20Z"
+- user_prompt: "Not yet"
+- assistant_response_summary: "User held off on building quotes/stock.py. No code written; waiting for direction."
+- files_affected: "none"
+---
+- timestamp: "2026-12-28T21:58:05Z"
+- user_prompt: "Build quotes/stock.py, quotes/store.py and quotes/process.py as described in CLAUDE.md. Test the stock client with httpx.MockTransport and no real sleeping: a 503 then success, retries exhausted, and a 4XX that is not retried but marks stock as unavailable. Test that audit rows cannot be updated or deleted, and that one invalid draft does not stop the others. Then run python -m quotes.process --reset against the mock on port 8080, write outputs/routing_results.json in the exact Deliverable 1 format (a list with draft_id, status, net_total, effective_discount_pct, approver_id, specialist_review_flags as {line, reason}, duplicate_of), show me the results as a table and commit"
+- assistant_response_summary: "Built fetch_stock (chunks of 50, 4 attempts, backoff, retry_after capped at 30 s), the SQLite store (connect, add_audit, save_quote, change_state, all_quotes, append-only triggers) and the process CLI. 69 tests passed. Ran --reset against the mock on 8080: 10 quotes, 0 failed. Decisions: exit code 1 if any draft fails; a known draft_id with different content fails and keeps the stored quote; an invalid 200 body counts as stock unavailable; --reset drops the tables instead of deleting the file."
+- files_affected: "quotes/stock.py, quotes/store.py, quotes/process.py, tests/test_stock.py, tests/test_process.py, .env.example, outputs/routing_results.json, quotes.db (git-ignored)"
