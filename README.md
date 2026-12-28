@@ -1,4 +1,4 @@
-# Ridgeline quote approvals
+# Ridgeline Quote Approvals
 
 Takes AI-drafted quotes, prices them, checks stock and routes each one to the right person. It removes the 4-6 hour wait, not the human: no quote is approved without a person acting on it.
 
@@ -6,7 +6,7 @@ Takes AI-drafted quotes, prices them, checks stock and routes each one to the ri
 
 https://github.com/EricMota04/ridgeline-quote-approvals
 
-## How to run
+## How to Run
 
 Needs Python 3.10 or newer (built on 3.14). From a clean clone:
 
