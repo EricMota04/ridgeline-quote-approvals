@@ -104,6 +104,13 @@ def get_audit(draft_id: str):
     return rows
 
 
+@app.get("/failed-drafts")
+def list_failed_drafts():
+    """Drafts that could not be processed and still need someone's attention."""
+    with open_db() as conn:
+        return store.failed_drafts(conn)
+
+
 @app.post("/quotes/{draft_id}/approve")
 def approve(draft_id: str, decision: Decision | None = None, user=Depends(current_user)):
     return _decide(draft_id, "approve", decision, user)

@@ -48,6 +48,15 @@ def writable_path(text):
     return path
 
 
+def _would_overwrite_database(output, db):
+    if str(output).casefold() == str(db).casefold():
+        return True
+    if not output.is_file():
+        return False
+    with open(output, "rb") as f:
+        return f.read(15) == b"SQLite format 3"
+
+
 def _created(draft):
     return datetime.fromisoformat(draft["created_at"])
 
@@ -82,8 +91,7 @@ def process(drafts, conn, rules, db, now, fetch):
         draft_id = draft.get("draft_id") if isinstance(draft, dict) else None
         draft_id = None if draft_id is None else str(draft_id)
         log.error("draft %s failed: %r", draft_id, error)
-        with conn:
-            store.add_audit(conn, "system", "failed", draft_id, rules["version"], comment=repr(error))
+        store.save_failure(conn, draft, draft_id, repr(error), rules["version"])
 
     known = {draft_id: q["draft"] for draft_id, q in store.all_quotes(conn).items()}
     priced = []
@@ -108,7 +116,7 @@ def process(drafts, conn, rules, db, now, fetch):
             affected = any(line["part_number"] in unavailable for line in draft["lines"])
             flags = quote["flags"] + data_flags(
                 draft["lines"], None if affected else items, db["exported_at"], now, rules)
-            original = find_duplicate(draft, sorted(earlier, key=_created), rules)
+            original = find_duplicate(draft, earlier, rules)
             if original:
                 status, approver_id = "duplicate", None
             else:
@@ -141,6 +149,8 @@ def main(argv=None):
     parser.add_argument("--db", type=writable_path, default=setting("DB_PATH"))
     parser.add_argument("--output", type=writable_path, default=str(ROOT / "outputs/routing_results.json"))
     args = parser.parse_args(argv)
+    if _would_overwrite_database(args.output, args.db):
+        parser.error(f"--output would overwrite a database: {args.output}")
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
 
     rules = parse_rules(Path(setting("RULES_PATH")).read_text(encoding="utf-8"))

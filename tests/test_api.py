@@ -140,3 +140,14 @@ def test_reads(api):
     assert set(one) == fields | {"draft"} and one["draft"]["rfq_id"] == "RFQ-1010"
     for method, path in [("GET", "/NOPE"), ("GET", "/NOPE/audit"), ("POST", "/NOPE/approve")]:
         assert api(method, path).status_code == 404
+
+
+def test_failed_drafts_are_listed(api, tmp_path):
+    conn = store.connect(tmp_path / "test.db")
+    store.save_failure(conn, {"draft_id": "DQ-BAD", "lines": []}, "DQ-BAD", "no value", "v1")
+    conn.close()
+    client = TestClient(app)
+    assert client.get("/failed-drafts").status_code == 401
+    [failed] = client.get("/failed-drafts", headers={"X-User-Id": "S01"}).json()
+    assert (failed["draft_id"], failed["error"]) == ("DQ-BAD", "no value")
+    assert failed["draft"] == {"draft_id": "DQ-BAD", "lines": []}

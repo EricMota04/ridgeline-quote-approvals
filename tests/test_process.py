@@ -126,3 +126,44 @@ def test_cli_refuses_to_write_inside_data(option, folder, capsys):
         main([option, str(ROOT / folder / "x.db")])
     assert "refusing to write inside data/" in capsys.readouterr().err
     assert not (ROOT / folder / "x.db").exists()
+
+
+# --- Regressions from the code review ---
+
+def test_older_twin_arriving_in_a_later_run_is_a_duplicate(conn):
+    older, newer = drafts()[1], drafts()[9]  # DQ-24102 at 08:11, DQ-24110 at 09:25
+    third = {**newer, "draft_id": "DQ-THIRD", "created_at": "2026-10-12T09:28:00-05:00"}
+    for draft in (newer, older, third):
+        run(conn, [draft])
+    quotes = store.all_quotes(conn)
+    assert {i: (q["state"], q["result"]["duplicate_of"]) for i, q in quotes.items()} == {
+        "DQ-24110": ("pending_specialist", None),
+        "DQ-24102": ("duplicate", "DQ-24110"),
+        "DQ-THIRD": ("duplicate", "DQ-24110")}  # the open quote, not the other duplicate
+
+
+@pytest.mark.parametrize("db, output", [("x.db", "x.db"), ("x.db", "X.db"), ("other.db", "x.db")])
+def test_cli_refuses_to_overwrite_a_database_with_the_output(tmp_path, capsys, db, output):
+    conn = store.connect(tmp_path / "x.db")
+    run(conn, drafts())
+    conn.close()
+    before = (tmp_path / "x.db").read_bytes()
+    with pytest.raises(SystemExit):
+        main(["--reset", "--db", str(tmp_path / db), "--output", str(tmp_path / output)])
+    assert "database" in capsys.readouterr().err
+    assert (tmp_path / "x.db").read_bytes() == before
+
+
+def test_failed_draft_is_kept_until_it_is_processed(conn):
+    draft = drafts()[3]  # 30% discount: needs the VP, who has no backup
+    vp_out = {**DB, "approvers": {**DB["approvers"], "U05": {
+        **DB["approvers"]["U05"], "out_of_office_from": business_now().date()}}}
+    for _ in range(2):  # failing twice still lists it once
+        process([draft], conn, RULES, vp_out, business_now(), stock_ok)
+    [failed] = store.failed_drafts(conn)
+    assert (failed["draft_id"], failed["draft"]) == ("DQ-24104", draft)
+    assert "no vp_sales or backup available" in failed["error"]
+
+    run(conn, [draft])  # the VP is back
+    assert store.failed_drafts(conn) == []
+    assert [r["action"] for r in audit(conn)] == ["failed", "failed", "processed"]

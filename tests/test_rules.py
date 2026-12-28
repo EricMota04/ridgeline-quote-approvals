@@ -84,6 +84,9 @@ def test_changing_a_threshold_in_the_config_changes_the_route():
     lambda c: c["tiers"][0].update(discount_ovr_pct=25),
     lambda c: c["tiers"].pop(),
     lambda c: c.pop("version"),
+    lambda c: c["tiers"].insert(0, c["tiers"].pop(1)),  # manager first: a 30% discount would skip the VP
+    lambda c: c["tiers"][1].update(discount_over_pct=25),  # same threshold twice: the second never matches
+    lambda c: c["tiers"][0].update(net_total_at_least=25000),
 ])
 def test_bad_config_is_rejected(change):
     config = json.loads(CONFIG)

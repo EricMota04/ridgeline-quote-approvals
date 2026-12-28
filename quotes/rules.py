@@ -63,6 +63,11 @@ def parse_rules(text):
             raise ValueError("the last tier must be specialist only: null role and no conditions")
         if not is_last and not (conditions and tier["role"]):
             raise ValueError(f"tier {tier['name']} needs a role and at least one condition")
+    # First match wins, so a lower threshold listed first would hide the stricter tier after it.
+    for key in CONDITIONS:
+        thresholds = [tier[key] for tier in rules["tiers"] if key in tier]
+        if thresholds != sorted(set(thresholds), reverse=True):
+            raise ValueError(f"tiers must be listed from highest to lowest {key}, got {[str(t) for t in thresholds]}")
     return rules
 
 
@@ -184,12 +189,15 @@ def _line_key(draft):
 
 
 def find_duplicate(draft, earlier, rules):
-    """Id of the original draft that this one repeats, or None. `earlier` is oldest first."""
+    """Id of the original draft that this one repeats, or None.
+
+    `earlier` is in processing order. A twin processed earlier may have a later created_at.
+    """
     window = timedelta(hours=float(rules["duplicate_window_hours"]))
     created = datetime.fromisoformat(draft["created_at"])
     for i, other in enumerate(earlier):
         age = created - datetime.fromisoformat(other["created_at"])
-        if (other["rfq_id"] == draft["rfq_id"] and timedelta(0) <= age <= window
+        if (other["rfq_id"] == draft["rfq_id"] and abs(age) <= window
                 and _line_key(other) == _line_key(draft)):
             # The match may itself be a duplicate: point to the first one in the chain.
             return find_duplicate(other, earlier[:i], rules) or other["draft_id"]
